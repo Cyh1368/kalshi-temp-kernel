@@ -55,7 +55,16 @@ def weather_row(station, weather, archive, governing):
     }
 
 
-def contract_row(station, contract, normalized_events):
+def scored_event_keys(folder):
+    """Event tickers actually scored in the holdout, used to scope horizon statistics."""
+    path = folder / "contracts" / "predictions.jsonl"
+    if not path.is_file():
+        return set()
+    with path.open() as stream:
+        return {json.loads(row)["event_ticker"] for row in stream if row.strip()}
+
+
+def contract_row(station, contract, normalized_events, scored=()):
     sources = defaultdict(list)
     for event in normalized_events:
         if event.get("source"):
@@ -63,6 +72,9 @@ def contract_row(station, contract, normalized_events):
     benchmark = contract.get("market_benchmark", {})
     settled_leads = [event["cutoff_to_settlement_hours"] for event in normalized_events
                      if event.get("cutoff_to_settlement_hours") is not None]
+    scored_leads = [event["cutoff_to_settlement_hours"] for event in normalized_events
+                    if event.get("cutoff_to_settlement_hours") is not None
+                    and event["event_ticker"] in scored]
     return {
         "station": station,
         "event_metadata_count": len(normalized_events),
@@ -75,6 +87,9 @@ def contract_row(station, contract, normalized_events):
         "mean_quote_spread_dollars": benchmark.get("mean_yes_spread"),
         "mean_raw_midpoint_sum": benchmark.get("mean_raw_midpoint_sum"),
         "median_cutoff_to_settlement_hours": median(settled_leads) if settled_leads else None,
+        "median_cutoff_to_settlement_hours_scored_events":
+            median(scored_leads) if scored_leads else None,
+        "scored_events_with_lead_time": len(scored_leads),
         **{f"{m}_{score}": contract.get("models", {}).get(m, {}).get(f"mean_{score}")
            for m in MODELS for score in ("log_loss", "brier")},
         **{f"paired_{m}_{score}": benchmark.get("scores", {}).get(m, {}).get(f"mean_{score}")
@@ -84,6 +99,40 @@ def contract_row(station, contract, normalized_events):
             for source, dates in sorted(sources.items())
         ),
         "evaluation_status": contract.get("status", "no_evaluation"),
+    }
+
+
+def quote_row(contract_row_values, record):
+    """Decompose the loss from settled events to paired quote-scored events for one station."""
+    sampling = record.get("sampling") or record.get("sampled") or {}
+    coverage = record.get("coverage", {})
+    settled = contract_row_values["holdout_event_count"]
+    candidates = sampling.get("candidate_event_count")
+    paired = contract_row_values["quote_paired_days"]
+    if contract_row_values["station"] == "KBOS":
+        # Boston scored the whole holdout window, so no sample cap applied.
+        sampled, method = settled, "full_holdout_window"
+    elif candidates is None:
+        sampled, method = None, "not_retrieved"
+    else:
+        sampled = sampling.get("selected_event_count")
+        method = ("all_candidates" if sampled == candidates
+                  else f"evenly_spaced_max_{sampling.get('sample_max')}")
+    return {
+        "station": contract_row_values["station"],
+        "settled_holdout_events": settled,
+        "open_at_cutoff_candidates": candidates,
+        "candidate_floor_applied_days": sampling.get("min_candidate_days"),
+        "sampled_for_quote_retrieval": sampled,
+        "retrieval_attempts": settled if sampled == settled else coverage.get("attempted_events"),
+        "candidates_not_sampled": None if candidates is None or sampled is None
+        else max(candidates - sampled, 0),
+        "sampled_without_complete_quotes": None if sampled is None else max(sampled - paired, 0),
+        "paired_scored_quote_events": paired,
+        "share_of_model_scored_events": contract_row_values["quote_paired_share"],
+        "passes_60_day_floor": contract_row_values["market_coverage_met"],
+        "retrieval_status": record.get("status", "no_retrieval_record"),
+        "sampling_method": method,
     }
 
 
@@ -163,7 +212,9 @@ def main():
         current_contract = summary(folder, "contracts")
         weather.append(weather_row(station, current_weather, archive,
                                    summary(folder, "governing_weather")))
-        contract.append(contract_row(station, current_contract, list(events(folder))))
+        station_events = list(events(folder))
+        contract.append(contract_row(station, current_contract, station_events,
+                                     scored_event_keys(folder)))
         seasonal.extend(seasonal_rows(station, current_weather, current_contract))
         intervals.extend(interval_rows(station, current_weather))
         fits.extend(fit_rows(station, current_weather))
@@ -186,19 +237,13 @@ def main():
         with args.quote_log.open() as stream:
             for line in stream:
                 record = json.loads(line)
-                samples[record["station_id"]] = record
+                station = record["station_id"]
+                attempts = record.get("coverage", {}).get("attempted_events", 0)
+                if station not in samples or attempts > samples[station].get(
+                        "coverage", {}).get("attempted_events", 0):
+                    samples[station] = record
         write_csv(args.output / "station-quote-coverage.csv", [
-            {
-                "station": row["station"], "holdout_event_count": row["holdout_event_count"],
-                "open_at_cutoff_candidates": samples.get(row["station"], {}).get(
-                    "sampling", {}).get("candidate_event_count"),
-                "attempted_events": row["holdout_event_count"] if row["station"] == "KBOS" else
-                samples.get(row["station"], {}).get("coverage", {}).get("attempted_events"),
-                "paired_complete_quote_events": row["quote_paired_days"],
-                "share_of_model_scored_events": row["quote_paired_share"],
-                "passes_60_day_floor": row["market_coverage_met"],
-            }
-            for row in contract
+            quote_row(row, samples.get(row["station"], {})) for row in contract
         ])
     international = json.loads(args.international.read_text())
     write_csv(args.output / "international-coverage.csv", [

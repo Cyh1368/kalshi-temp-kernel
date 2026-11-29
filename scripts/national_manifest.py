@@ -31,9 +31,13 @@ SECTIONS = (
     ("retrieval_manifests", "file", "data/market/cutoff_quote_acquisition_log.jsonl"),
     ("retrieval_manifests", "file", "data/market/domestic_series_retrieval_summary.json"),
     ("boston_run_outputs", "tree", BOSTON_RUN),
+    ("boston_replay_outputs", "tree", f"{BOSTON_RUN}-replay"),
     ("domestic_run_outputs", "tree", DOMESTIC_RUN),
+    ("domestic_published_outputs", "tree", "data/results/expansion"),
     ("study_tables", "tree", "data/results/study-tables"),
     ("study_tables", "file", "data/results/pooled-final.json"),
+    ("study_tables", "file", "data/results/contract-source-split.json"),
+    ("verification_logs", "tree", "data/results/final-verification"),
 )
 
 
