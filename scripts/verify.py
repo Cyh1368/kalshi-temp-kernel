@@ -39,11 +39,13 @@ def manifest(paths):
         yield f"| `{path}` | {path.stat().st_size} | `{digest(path)}` |"
 
 
-def compare(left, right, tolerance, ignore_run_id=False):
+def compare(left, right, tolerance, ignore_run_id=False, skip_prefixes=()):
     for file in sorted(left.rglob("*")):
         if file.suffix not in (".json", ".jsonl"):
             continue
         relative = file.relative_to(left)
+        if any(str(relative).startswith(prefix) for prefix in skip_prefixes):
+            continue
         other = right / relative
         if file.suffix == ".json":
             equal(json.loads(file.read_text()), json.loads(other.read_text()),
@@ -65,11 +67,13 @@ def main():
     rerun.add_argument("--atol", type=float, default=1e-10)
     rerun.add_argument("--ignore-run-id", action="store_true",
                        help="compare substantive outputs across run identifier changes")
+    rerun.add_argument("--ignore-path", action="append", default=[],
+                       help="skip relative output paths with this prefix, for example input/")
     args = parser.parse_args()
     if args.mode == "manifest":
         print("\n".join(manifest(args.file)))
     else:
-        compare(args.original, args.rerun, args.atol, args.ignore_run_id)
+        compare(args.original, args.rerun, args.atol, args.ignore_run_id, tuple(args.ignore_path))
         print(f"Reproduced JSON and JSONL outputs within {args.atol:g} absolute tolerance")
 
 
