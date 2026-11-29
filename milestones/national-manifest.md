@@ -1,19 +1,22 @@
 # National reproduction manifest
 
-- Generated: 2026-11-29T14:46:35+00:00
-- Git commit: `6e080264baa4a256da8f6f62599d5d75cfb7191d` (worktree dirty)
-- Per-file SHA-256 records: 3651 in `data/results/national-manifest.json` (kept outside Git with the raw inputs)
+- Generated: 2026-11-29T15:07:09+00:00
+- Git commit: `44dbfd1b883cd9031501872d7e535fa8ea8bfc80` (worktree dirty)
+- Per-file SHA-256 records: 4221 in `data/results/national-manifest.json` (kept outside Git with the raw inputs)
 
 | Section | Files | Bytes | Aggregate SHA-256 |
 | --- | ---: | ---: | --- |
-| `code` | 26 | 218935 | `604f59c75190a1b594d1647b4476672e801c49c26a159eecb1296f57a85d2b4e` |
+| `code` | 28 | 230300 | `b3381a76262ef58d2d46ed5f53c85d96dc212efab746f73ec95ccdeae646ec9b` |
 | `raw_weather` | 366 | 1227247358 | `4b69ee2ec04e82260dbbe0430c07e8d6255d2db16f94044e9497a499639a0bb5` |
 | `raw_market` | 2697 | 474191331 | `746f48a0fffa09b6d7eb20654534ecebc594085c85ae0d08165bab590403ae22` |
 | `raw_twc` | 121 | 5621100 | `a7d284c3b6a2ff6d2ea7a6a70e470e4e61dafd15236f48875bf6f1b81213edcf` |
 | `retrieval_manifests` | 61 | 5379795 | `aa6649ee4df6ffd75ba9ec29e2d9e2da06c8567d011354156365ed0626071c75` |
 | `boston_run_outputs` | 22 | 13500441 | `186cf9011806ae5fcddc4b68d2de6e4ca84ac5f2c7a4ade5518a059ff130b7a2` |
+| `boston_replay_outputs` | 22 | 13500609 | `a7b648578cad3fc8f438ad5085be518ccb25b7b93cc7ab2a67a6daf0f3ce1a69` |
 | `domestic_run_outputs` | 346 | 196933026 | `035133a568ab60b012d5f05d4aa411c92b3af75496b9adc0390333b66b5b908f` |
-| `study_tables` | 12 | 287981 | `7e4f3c4b44bca8becf9fc915b8434425552a1ef4294ff85e4c8184c60982b2ae` |
+| `domestic_published_outputs` | 472 | 196861530 | `f40de1e811584cd5bdec37a5865d8cf85f5c6ed3eb031b2d6772402e068d4f60` |
+| `study_tables` | 13 | 293253 | `b94a92db21ff6f54c58fefcde5204dddd9786978948c123a96bb80efb48aa868` |
+| `verification_logs` | 73 | 10063 | `b98d35b2da99dd7265d2a71cf92069a89c6ee592d2d5f48822a7e536b9a574dd` |
 
 ## Retrieval receipts
 
@@ -85,14 +88,15 @@
 
 | File | Bytes | SHA-256 |
 | --- | ---: | --- |
+| `data/results/contract-source-split.json` | 3450 | `ba2bf5b713cbcdb4f7f027e08e206b0c3afba27a1d15fee87cf6cb17556a65d0` |
 | `data/results/pooled-final.json` | 14725 | `9d2ff2bf6fa1423f281bf1d1da9e0c49543fdba7acfee6f6bf72a2e6f53f4a6c` |
 | `data/results/study-tables/international-coverage.csv` | 1496 | `fab2b1627a0b7108cd6587525d87770111fa88a3e1796e49dced3442ff44a3b9` |
-| `data/results/study-tables/station-contract-and-market-scores.csv` | 13231 | `738ffeb1d70048eefeee0499e58cba5b2282c24484a759b2ed80b8ad4b6e3b4c` |
+| `data/results/study-tables/station-contract-and-market-scores.csv` | 13825 | `dc4def3ae7da7bbcc7987d92782e6820d6ba7a335a01f80997ea797d0a3c9359` |
 | `data/results/study-tables/station-contract-source-scores.csv` | 15500 | `f42139248f06ce4db89901b7d7bd97d23c0b6a28aff4b689f5f3fcdc4523a51a` |
 | `data/results/study-tables/station-inventory.csv` | 5070 | `9059887fa78b88ce25a6ace8ee64c4c671ce28490d6d625c01b3ede069492a04` |
 | `data/results/study-tables/station-month-coverage.csv` | 83633 | `e1a8766f7bf1237b5199d206c361b361e0fd2812a5c169a29100fd20ab463d97` |
 | `data/results/study-tables/station-paired-differences.csv` | 47233 | `58874fbd5fb2e26fded62435806e7f5f4eef909d6672f95681628f005325e1c5` |
-| `data/results/study-tables/station-quote-coverage.csv` | 1159 | `6eedb0880f86d7484352d9880b47e19af0c1e64570db261703bc8aee108865c8` |
+| `data/results/study-tables/station-quote-coverage.csv` | 2387 | `30247edc8123725f146228e32f9550aaff5115e5a55fd53b3e9ce35747c7f215` |
 | `data/results/study-tables/station-seasonal-scores.csv` | 36601 | `9ff1546412a978637a2b98093101d6f5f9a6ba78bd7f1e8063b8f20d0ededa86` |
 | `data/results/study-tables/station-validation-splits.csv` | 50032 | `8398f08b4111e8fb70de08121a17939a6adb2a0d3715afbaed1ff7e677e3a322` |
 | `data/results/study-tables/station-weather-intervals.csv` | 15098 | `c865914f8a17ae6302a448cd1999b808b86e6e13a2cb50f26127c5ed3923184e` |

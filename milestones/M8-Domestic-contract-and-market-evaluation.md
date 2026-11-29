@@ -13,7 +13,7 @@ The equal-station conditional KDE minus Gaussian difference was −0.05365 [−0
 
 ## Paired quote benchmark
 
-The market pool covers 20 stations and 1,673 paired station-days, 27.3% of the model-scored dates at those stations. Boston attempted all 269 held-out events. The other stations attempted a deterministic, evenly spaced sample of up to 96 open-at-cutoff dates. This sampling and the complete-quote rule determine the scope of the pooled market result.
+The market pool covers 20 stations and 1,673 paired station-days, 27.3% of the model-scored dates at those stations. Boston attempted all 269 held-out events. The other stations attempted a deterministic, evenly spaced sample of up to 96 open-at-cutoff dates. This sampling and the complete-quote rule determine the scope of the pooled market result. [Quote coverage](tables/station-quote-coverage.csv) decomposes the loss stage by stage: of the 4,465 settled events at those stations that did not reach the market cohort, 4,028 were candidate dates the 96-date sample never retrieved, 420 were sampled dates without a complete, admissible quote set, and 17 were not open at the prior-day cutoff.
 
 | Weighting | Gaussian log loss / Brier | Pooled KDE log loss / Brier | Conditional KDE log loss / Brier | Kalshi midpoint log loss / Brier |
 | --- | ---: | ---: | ---: | ---: |
