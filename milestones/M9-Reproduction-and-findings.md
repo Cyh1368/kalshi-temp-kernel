@@ -70,11 +70,11 @@ $py scripts/national_manifest.py build && $py scripts/national_manifest.py verif
 
 ## Receipts and artifacts
 
-`data/results/national-manifest.json` holds one SHA-256 record per file for 3,649 files; [national-manifest.md](national-manifest.md) indexes it by section and lists the 61 retrieval receipts with record counts. `scripts/national_manifest.py verify` re-hashes a local copy and reports any mismatch.
+`data/results/national-manifest.json` holds one SHA-256 record per file for 3,651 files; [national-manifest.md](national-manifest.md) indexes it by section and lists the 61 retrieval receipts with record counts. The index records the commit whose tree contains the scored scripts, and `scripts/national_manifest.py verify` re-hashes a local copy and reports any mismatch.
 
 | Section | Files | Bytes |
 | --- | ---: | ---: |
-| `code` (git-tracked scripts) | 26 | 218,000 |
+| `code` (git-tracked scripts) | 26 | 218,935 |
 | `raw_weather` (`data/weather/`) | 366 | 1,227,247,358 |
 | `raw_market` (`data/market/`) | 2,697 | 474,191,331 |
 | `raw_twc` (`data/twc/`) | 121 | 5,621,100 |
@@ -82,6 +82,8 @@ $py scripts/national_manifest.py build && $py scripts/national_manifest.py verif
 | `boston_run_outputs` | 22 | 13,500,441 |
 | `domestic_run_outputs` | 346 | 196,933,026 |
 | `study_tables` | 12 | 287,981 |
+
+The three raw-input sections total 3,184 files and 1.71 GB. The index was generated at the commit that added these scripts, when the only untracked path was the session handoff note.
 
 Each station keeps `manifest.json` (IEM MOS query URL, cycle, retrieval timestamp, raw SHA-256, row count) and `cli_manifest.json` (NWS climatological-report archive and label selection) under `data/weather/stations/<ICAO>/`; quote retrieval keeps `data/market/cutoff_quote_acquisition_log.jsonl` and `data/market/domestic_series_retrieval_summary.json`. Raw inputs and generated prediction data stay outside Git through `.git/info/exclude`; only scripts, reports, tables, and figures are committed.
 
