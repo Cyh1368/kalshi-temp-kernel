@@ -13,6 +13,9 @@ cd "$root"
 py=${PYTHON_BIN:-python3}
 log_dir=${1:-data/results/final-verification}
 mkdir -p "$log_dir"
+# Confirm the bundle is intact before re-running anything, so a mismatch is not confused
+# with a freshly rewritten log file.
+"$py" scripts/national_manifest.py verify
 
 audit() { # audit <station> <tag> <run directory> <station-day file>
   local station=$1 tag=$2 dir=$3 days=$4
@@ -48,8 +51,6 @@ boston_audit replay data/results/boston-published-replay
 "$py" scripts/verify.py compare data/results/boston-published \
   data/results/boston-published-replay --atol 1e-10 --ignore-path input/ \
   > "$log_dir/replay-KBOS-compare.log"
-
-"$py" scripts/national_manifest.py verify
 
 stations=$(find data/results/expansion -mindepth 1 -maxdepth 1 -type d | wc -l)
 echo "Audited $((stations + 2)) run directories and compared $((stations + 1)) replays"
