@@ -199,8 +199,17 @@ def main():
         for name in ("raw_markets_live.json", "raw_markets_historical.json"):
             for market in json.loads((folder / name).read_text())["markets"]:
                 markets[market["event_ticker"]][market["ticker"]] = market
-        for path in folder.glob("quotes_*m.json"):
-            period = int(path.stem.split("_")[-1][:-1])
+        for path in sorted(folder.glob("quotes_*.json")):
+            if path.stem.endswith("_manifest"):
+                continue
+            match = re.fullmatch(r"quotes_(\d+)m", path.stem)
+            if match:
+                period = int(match.group(1))
+            else:
+                manifest = path.with_name(path.stem + "_manifest.json")
+                if not manifest.exists():
+                    continue
+                period = json.loads(manifest.read_text())["period_interval_minutes"]
             for observation in json.loads(path.read_text()):
                 observation["period_interval_minutes"] = period
                 quotes[observation["market_ticker"]].append(observation)
