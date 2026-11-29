@@ -1,7 +1,7 @@
 # National reproduction manifest
 
-- Generated: 2026-11-29T15:07:09+00:00
-- Git commit: `44dbfd1b883cd9031501872d7e535fa8ea8bfc80` (worktree dirty)
+- Generated: 2026-11-29T15:11:44+00:00
+- Git commit: `91fbcfe419e45588499ffb045bc6188c519b9da9` (worktree dirty)
 - Per-file SHA-256 records: 4221 in `data/results/national-manifest.json` (kept outside Git with the raw inputs)
 
 | Section | Files | Bytes | Aggregate SHA-256 |
@@ -16,7 +16,7 @@
 | `domestic_run_outputs` | 346 | 196933026 | `035133a568ab60b012d5f05d4aa411c92b3af75496b9adc0390333b66b5b908f` |
 | `domestic_published_outputs` | 472 | 196861530 | `f40de1e811584cd5bdec37a5865d8cf85f5c6ed3eb031b2d6772402e068d4f60` |
 | `study_tables` | 13 | 293253 | `b94a92db21ff6f54c58fefcde5204dddd9786978948c123a96bb80efb48aa868` |
-| `verification_logs` | 73 | 10063 | `b98d35b2da99dd7265d2a71cf92069a89c6ee592d2d5f48822a7e536b9a574dd` |
+| `verification_logs` | 73 | 10245 | `8bc7c3a13d367369d87e4ce31580d983e28ec1c1f51875d88257ebb97aa204a9` |
 
 ## Retrieval receipts
 
