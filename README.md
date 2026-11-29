@@ -1,2 +1,5 @@
-# kalshi-temp-kernel
-Learning Temperature Forecast Uncertainty with Kernel Methods
+# Learning Temperature Forecast Uncertainty with Kernel Methods
+
+The prediction market [Kalshi](https://kalshi.com/category/climate/daily-temperature) runs daily contracts for the highest temperature of that day. It is difficult to find a clear edge in this market, since the bins for the highest temperature are only two Fahrenheit wide, and there is discrepancy between the official settlement source and weather forecasts available online. A more advanced training strategy would predict the probability of each temperature bin being resolved to YES, and place a trade when the market prices the contract cheaper than our prediction. In our case, we want to calculate the probability distribution 24 hours before contract settlement.
+
+We frame this as a machine learning problem with predictors such as the forecasted highest temperature, humidity, cloud coverage, historical temperature data, probability of rain, etc. The response is the highest temperature bin the contract settles to. This is thus a classification problem. Some approaches we can use including LASSO (to identify which features are the most important), Mercer kernels, and deep neural nets.
