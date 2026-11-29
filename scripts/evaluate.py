@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections import defaultdict
 from datetime import date, datetime, timezone
@@ -159,11 +160,17 @@ def main():
     parser.add_argument("--seed", type=int, default=4710)
     parser.add_argument("--min-train-days", type=int, default=365)
     parser.add_argument("--min-holdout-days", type=int, default=270)
+    parser.add_argument("--cohort", default="nws_meteorology")
     args = parser.parse_args()
     start, end = _date(args.holdout_start), _date(args.holdout_end)
     grid = np.arange(args.threshold_min, args.threshold_max + 1, dtype=float)
     outdir = Path(args.output_dir)
     outdir.mkdir(parents=True, exist_ok=True)
+    with open(args.weather_jsonl, "rb") as source:
+        digest = hashlib.file_digest(source, "sha256")
+    digest.update(repr((args.cohort, start, end, args.threshold_min, args.threshold_max,
+                        args.min_train_days, args.min_holdout_days, args.seed)).encode())
+    run_id = digest.hexdigest()[:20]
     by_station = defaultdict(list)
     for row in load_weather(args.weather_jsonl):
         by_station[row["station_id"]].append(row)
@@ -232,6 +239,7 @@ def main():
                 p, rps = _grid_probabilities(distributions[j], forecasts[i], observed[i], grid)
                 station_predictions.append({"station_id": str(station),
                     "target_date": dates[i], "model": model,
+                    "run_id": run_id, "split": "holdout", "cohort": args.cohort,
                     "forecast_high_f": float(forecasts[i]), "observed_high_f": float(observed[i]),
                     "rps": rps, "probabilities": p.tolist(),
                     "effective_neighbors": distributions[j].effective_neighbors,
@@ -292,7 +300,8 @@ def main():
             "paired_bootstrap": paired,
             "label_availability_filter": "outcome publication <= first holdout cutoff"})
         _write_calibration_svg(outdir / f"{station}_threshold_calibration.svg", metrics)
-    summary = {"threshold_grid_f": grid.tolist(), "holdout": [args.holdout_start, args.holdout_end],
+    summary = {"run_id": run_id, "cohort": args.cohort, "threshold_grid_f": grid.tolist(),
+               "holdout": [args.holdout_start, args.holdout_end],
                "seed": args.seed, "block_length_days": 7, "stations": summaries}
     (outdir / "summary.json").write_text(json.dumps(_json_safe(summary), indent=2, allow_nan=False))
     with (outdir / "predictions.jsonl").open("w", encoding="utf-8") as stream:

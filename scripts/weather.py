@@ -158,9 +158,16 @@ def mos_daytime_max_candidates(rows: list[dict[str, str]], model: str, station: 
             continue
         local_end = valid.astimezone(fixed)
         target_date = local_end.date().isoformat()
-        local_start = dt.datetime.combine(local_end.date(), dt.time(7), fixed)
+        # The product's nominal next-day N/X column is issued at 00 UTC;
+        # that UTC stamp is not a station-local end time outside the East Coast.
+        # Preserve it as provider_valid_utc and use the documented full 07–19
+        # local-standard-time proxy for the target station date.
+        target_day = local_end.date()
+        target_date = target_day.isoformat()
+        local_start = dt.datetime.combine(target_day, dt.time(7), fixed)
+        local_proxy_end = dt.datetime.combine(target_day, dt.time(19), fixed)
         proxy_start_utc = local_start.astimezone(dt.timezone.utc)
-        proxy_end_utc = local_end.astimezone(dt.timezone.utc)
+        proxy_end_utc = local_proxy_end.astimezone(dt.timezone.utc)
         output.append({
             "station_id": (_field(row, "station") or station).upper(),
             "product": (_field(row, "model") or model).upper(),
@@ -169,6 +176,7 @@ def mos_daytime_max_candidates(rows: list[dict[str, str]], model: str, station: 
             "target_date": target_date, "variable": "n_x", "value": value, "units": "F",
             "valid_start_utc": proxy_start_utc.isoformat().replace("+00:00", "Z"),
             "valid_end_utc": proxy_end_utc.isoformat().replace("+00:00", "Z"),
+            "provider_valid_utc": valid.isoformat().replace("+00:00", "Z"),
             "valid_window_basis": "NWS MOS daytime maximum proxy, 07:00-19:00 local standard time",
             "window_matches_daily_reporting_interval": False,
         })
@@ -231,7 +239,8 @@ def parse_nws_cli(text: str, target_date: str, publication_utc: str | None,
 
 
 def parse_nws_cli_zip(path: str, start_date: str | None = None,
-                      end_date: str | None = None) -> list[dict]:
+                      end_date: str | None = None, station_id: str = "CLIBOS",
+                      timezone: str = "America/New_York") -> list[dict]:
     """Parse all archived CLI versions in an IEM AFOS ZIP, retaining each version."""
     start = dt.date.fromisoformat(start_date) if start_date else None
     end = dt.date.fromisoformat(end_date) if end_date else None
@@ -261,7 +270,7 @@ def parse_nws_cli_zip(path: str, start_date: str | None = None,
                                     base.rsplit("_", 1)[-1].removesuffix(".txt"),
                                     f"iem-afos-zip:{base}")
             except ValueError as exc:
-                row = {"station_id": "CLIBOS", "target_date": target.isoformat(), "value": None,
+                row = {"station_id": station_id, "target_date": target.isoformat(), "value": None,
                        "units": "F", "source": "NWS CLI", "publication_utc": pub.isoformat().replace("+00:00", "Z"),
                        "revision_id": base.rsplit("_", 1)[-1].removesuffix(".txt"),
                        "source_uri": f"iem-afos-zip:{base}", "exclusion_reason": str(exc)}
@@ -272,9 +281,32 @@ def parse_nws_cli_zip(path: str, start_date: str | None = None,
 
 def normalize_mos_csv(path: str, station: str, model: str, timezone: str,
                       availability_lag_hours: float = 5.0, cycle_utc: int | None = 12):
-    raw = Path(path).read_bytes()
-    rows = parse_mos_csv(raw)
-    proxies = mos_daytime_max_candidates(rows, model, station, timezone,
+    # The archived wide CSV is large enough that materializing every row as a
+    # Python dictionary can exceed constrained runner memory. Only the N/X
+    # daytime-maximum rows can contribute to this dataset, so filter as we
+    # stream while retaining the full source hash and source row count.
+    import hashlib
+    source = Path(path)
+    digest = hashlib.sha256()
+    rows = 0
+    candidates = []
+    with source.open("rb") as stream:
+        raw = stream.read()
+    digest.update(raw)
+    text_lines = raw.decode("utf-8-sig", errors="replace").splitlines()
+    header = next((i for i, line in enumerate(text_lines)
+                   if "station" in line.lower() and "," in line), None)
+    if header is None:
+        raise ValueError("IEM response has no CSV header; response may be an error page")
+    for row in csv.DictReader(text_lines[header:]):
+        rows += 1
+        valid = _utc(_field(row, "ftime"))
+        init = _utc(_field(row, "runtime"))
+        if (valid is not None and init is not None and valid.hour == 0
+                and valid.minute == 0 and _field(row, "n_x")
+                and (cycle_utc is None or init.hour == cycle_utc)):
+            candidates.append(row)
+    proxies = mos_daytime_max_candidates(candidates, model, station, timezone,
                                          availability_lag_hours, cycle_utc)
     return raw, rows, proxies
 
@@ -395,7 +427,7 @@ def main():
     normalize.add_argument("--out", required=True)
     cli = sub.add_parser("parse-cli-zip", help="extract versioned NWS CLI maxima from IEM AFOS ZIP")
     cli.add_argument("--input", required=True); cli.add_argument("--start")
-    cli.add_argument("--end"); cli.add_argument("--out", required=True)
+    cli.add_argument("--end"); cli.add_argument("--station-id", default="CLIBOS"); cli.add_argument("--timezone", default="America/New_York"); cli.add_argument("--out", required=True)
     latest_cli = sub.add_parser("select-cli-completed", help="choose latest completed daily CLI version per date")
     latest_cli.add_argument("--input", required=True); latest_cli.add_argument("--out", required=True)
     args = p.parse_args()
@@ -437,12 +469,12 @@ def main():
         with out.open("w", encoding="utf-8") as f:
             for row in proxies: f.write(json.dumps(row, sort_keys=True) + "\n")
         manifest = {"source_file": args.input, "source_sha256": hashlib.sha256(raw).hexdigest(),
-                    "station": args.station.upper(), "product": args.model.upper(), "rows": len(rows),
+            "station": args.station.upper(), "product": args.model.upper(), "rows": rows,
                     "daytime_max_proxy_rows": len(proxies),
                     "cycle_utc": args.cycle_utc, "availability_lag_hours": args.lag_hours}
         out.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     elif args.cmd == "parse-cli-zip":
-        rows = parse_nws_cli_zip(args.input, args.start, args.end)
+        rows = parse_nws_cli_zip(args.input, args.start, args.end, args.station_id, args.timezone)
         out = Path(args.out); out.parent.mkdir(parents=True, exist_ok=True)
         with out.open("w", encoding="utf-8") as f:
             for row in rows: f.write(json.dumps(row, sort_keys=True) + "\n")
