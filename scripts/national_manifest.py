@@ -170,14 +170,13 @@ def write_markdown(path, manifest):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--json", type=Path,
-                        default=Path("data/results/national-manifest.json"))
-    parser.add_argument("--markdown", type=Path,
-                        default=Path("milestones/national-manifest.md"))
     modes = parser.add_subparsers(dest="mode", required=True)
-    modes.add_parser("build")
-    modes.add_parser("verify")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--root", type=Path, default=Path.cwd())
+    common.add_argument("--json", type=Path, default=Path("data/results/national-manifest.json"))
+    common.add_argument("--markdown", type=Path, default=Path("milestones/national-manifest.md"))
+    modes.add_parser("build", parents=[common])
+    modes.add_parser("verify", parents=[common])
     args = parser.parse_args()
     json_path = args.root / args.json
     if args.mode == "build":
