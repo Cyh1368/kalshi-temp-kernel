@@ -10,6 +10,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from design import END, START, QUOTE_MAX_AGE_MINUTES
+from stations import DOMESTIC_SERIES
 
 
 def utc(value):
@@ -31,13 +32,27 @@ def expiration(raw):
     return int(value)
 
 
-def integer_bounds(market):
+def integer_bounds(market, nws_fahrenheit=False):
     floor = market.get("floor_strike")
     cap = market.get("cap_strike")
     primary = market.get("rules_primary", "").lower().replace("−", "-")
-    if "fahrenheit" not in primary and "°f" not in primary:
+    declared_fahrenheit = "fahrenheit" in primary or "°f" in primary
+    inherited_fahrenheit = (nws_fahrenheit and "national weather service" in primary
+                            and ("climatological" in primary or "climate report" in primary)
+                            and "celsius" not in primary)
+    if not (declared_fahrenheit or inherited_fahrenheit):
         raise ValueError("unknown temperature units")
     strike = market.get("strike_type")
+    if strike is None:
+        # Some legacy markets carry strike values only in the binding text.
+        number = r"([+-]?\d+(?:\.\d+)?)"
+        if match := re.search(r"less than\s+" + number + r"\s*°", primary):
+            strike, cap = "less", float(match[1])
+        elif match := re.search(r"greater than\s+" + number + r"\s*°", primary):
+            strike, floor = "greater", float(match[1])
+        elif match := re.search(r"between\s+" + number +
+                                r"\s*°?\s*(?:-|to|and)\s*" + number + r"\s*°", primary):
+            strike, floor, cap = "between", float(match[1]), float(match[2])
     if strike == "less" and cap is not None and "less than" in primary:
         return None, math.ceil(cap) - 1
     if strike == "greater" and floor is not None and "greater than" in primary:
@@ -78,16 +93,17 @@ def parse_event(event, rows, cutoff, station_id, snapshot=None):
               "cutoff_utc": cutoff.isoformat() if cutoff else None, "bins": []}
     if not source:
         return {**output, "exclusion_reason": "unverified_event_source"}
+    nws_source = "nws" in source.lower() or "national weather service" in source.lower()
     if not event.get("mutually_exclusive") or not rows:
         return {**output, "exclusion_reason": "missing_exclusive_event_or_bins"}
     for market in rows:
         primary = market.get("rules_primary", "").lower()
         if ("weather company" in source.lower()) != ("weather company" in primary):
             return {**output, "exclusion_reason": "market_event_source_conflict"}
-        if "nws" in source.lower() and "national weather service" not in primary:
+        if nws_source and "national weather service" not in primary:
             return {**output, "exclusion_reason": "market_event_source_conflict"}
         try:
-            lower, upper = integer_bounds(market)
+            lower, upper = integer_bounds(market, nws_fahrenheit=nws_source and station_id in DOMESTIC_SERIES)
         except ValueError:
             return {**output, "exclusion_reason": "unverified_strike_rules"}
         output["bins"].append({

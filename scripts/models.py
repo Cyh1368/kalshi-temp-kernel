@@ -186,7 +186,7 @@ def fit_conditional_kde(X_train, residuals, x_eval, predictor_bandwidth,
         logw -= np.max(logw)
         w = np.exp(logw)
         w /= w.sum()
-        out.append(ResidualDistribution("kde", y.copy(), w,
+        out.append(ResidualDistribution("kde", y, w,
                     bandwidth=float(error_bandwidth),
                     effective_neighbors=float(1 / np.sum(w ** 2))))
     return out, mask
@@ -359,21 +359,28 @@ def tune_bandwidths(X, residuals, dates, forecast_high, error_bandwidths,
         gaussian = fit_gaussian(y[tr], sigma_floor)
         cumulative = gaussian.cdf(thresholds)
         record(("gaussian", None, None, None), np.mean(np.sum((cumulative - truth) ** 2, axis=1)))
-        weights = [np.full((len(va), len(tr)), 1 / len(tr))]
+        centers, group = np.unique(y[tr], return_inverse=True)
+        by_center = [group == j for j in range(len(centers))]
+        pooled = np.bincount(group) / len(tr)
+        weights = [np.broadcast_to(pooled, (len(va), len(centers)))]
         metadata = [((), None)]
         for q, alpha in conditionals:
             dist, mask = fit_conditional_kde(X[tr], y[tr], X[va], q, 1.0, alpha, seasonal_pairs)
-            weights.append(np.stack([model.weights for model in dist]))
+            day_weights = np.stack([model.weights for model in dist])
+            weights.append(np.stack([day_weights[:, mask].sum(axis=1)
+                                     for mask in by_center], axis=1))
             metadata.append((np.flatnonzero(mask).tolist(),
                              float(np.mean([model.effective_neighbors for model in dist]))))
-        weight_block = np.stack(weights, axis=1)
+        # Duplicate residuals have identical kernels. Keep per-day weights
+        # for neighbor diagnostics and sum them by center for CDF evaluation.
+        center_weights = np.stack(weights, axis=1)
         for h in errors:
             totals = np.zeros(len(weights))
             for start in range(0, len(va), 16):
                 stop = start + 16
-                edges = thresholds[start:stop, :, None] - y[tr][None, None, :]
+                edges = thresholds[start:stop, :, None] - centers[None, None, :]
                 kernels = ndtr(edges / h)
-                cumulative = weight_block[start:stop] @ kernels.transpose(0, 2, 1)
+                cumulative = center_weights[start:stop] @ kernels.transpose(0, 2, 1)
                 totals += np.sum((cumulative - truth[start:stop, None, :]) ** 2, axis=(0, 2))
             keys = [("pooled_kde", h, None, None)]
             keys += [("conditional_kde", h, q, alpha) for q, alpha in conditionals]

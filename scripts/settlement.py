@@ -57,9 +57,8 @@ def governing_station_days(weather, events, twc):
                 out["outcome_exclusion_reason"] = "missing_settlement_time"
             else:
                 out["numeric_high_f"] = high
-                out["governing_source_publication_utc"] = published or None
+                out["outcome_publication_utc"] = published or None
                 out["label_available_utc"] = event["settlement_utc"]
-                out["outcome_publication_utc"] = event["settlement_utc"]
                 out["label_availability_basis"] = "exchange settlement time upper bound"
         out["exclusion_reason"] = ("missing_forecast" if out.get("forecast_high_f") is None
                                    else out["outcome_exclusion_reason"])

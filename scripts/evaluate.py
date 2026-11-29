@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import html
 import json
 from collections import defaultdict
 from datetime import date, datetime, timezone
@@ -46,6 +45,8 @@ def load_weather(path):
             row["target_date"] = _date(row["target_date"])
             for col in ("cutoff_utc", "availability_utc", "outcome_publication_utc"):
                 row[col] = _utc(row.get(col))
+            row["label_available_utc"] = (_utc(row.get("label_available_utc"))
+                                          or row["outcome_publication_utc"])
             for col in ("forecast_high_f", "numeric_high_f"):
                 try:
                     row[col] = float(row[col])
@@ -75,17 +76,11 @@ def _features(rows):
 
 
 def _grid_probabilities(dist, forecast, observed, grid):
-    middle = np.asarray([dist.integer_probabilities(forecast, v, v) for v in grid])
-    p = np.r_[dist.integer_probabilities(forecast, None, grid[0] - 1), middle,
-              dist.integer_probabilities(forecast, grid[-1] + 1, None)]
+    cumulative = dist.cdf(grid + 0.5 - forecast)
+    p = np.diff(np.r_[0.0, cumulative, 1.0])
     p = np.clip(p, 0, None)
     p /= p.sum()
-    if observed < grid[0]:
-        index = 0
-    elif observed > grid[-1]:
-        index = len(grid) + 1
-    else:
-        index = int(np.searchsorted(grid, observed)) + 1
+    index = int(np.searchsorted(grid, observed))
     score = float(ranked_probability_score(p[None, :], np.array([index]))[0])
     return p, score
 
@@ -120,34 +115,37 @@ def _json_safe(value):
 
 def _write_calibration_svg(path, model_metrics, metric="threshold_calibration",
                            title="Threshold probability calibration"):
-    """Write a dependency-free threshold reliability plot with bin counts."""
-    width, height, panel = 1120, 350, 360
-    colors = {"gaussian": "#2b6cb0", "pooled_kde": "#dd6b20", "conditional_kde": "#2f855a"}
-    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
-             '<rect width="100%" height="100%" fill="white"/>',
-             f'<text x="560" y="24" text-anchor="middle" font-family="sans-serif" font-size="17">{html.escape(title)} (labels show sample count)</text>']
-    for p, model in enumerate(("gaussian", "pooled_kde", "conditional_kde")):
-        x0, y0, w, h = p * panel + 35, 55, 280, 240
-        parts.append(f'<text x="{x0+w/2}" y="46" text-anchor="middle" font-family="sans-serif" font-size="14">{html.escape(model)}</text>')
-        parts.append(f'<line x1="{x0}" y1="{y0+h}" x2="{x0+w}" y2="{y0+h}" stroke="#333"/>')
-        parts.append(f'<line x1="{x0}" y1="{y0}" x2="{x0}" y2="{y0+h}" stroke="#333"/>')
-        parts.append(f'<line x1="{x0}" y1="{y0+h}" x2="{x0+w}" y2="{y0}" stroke="#aaa" stroke-dasharray="5 4"/>')
-        parts.append(f'<text x="{x0+w/2}" y="{y0+h+35}" text-anchor="middle" font-family="sans-serif" font-size="12">Forecast probability</text>')
-        for tick, label in ((0, "0"), (.5, ".5"), (1, "1")):
-            px, py = x0 + tick*w, y0 + h - tick*h
-            parts.append(f'<text x="{px}" y="{y0+h+15}" text-anchor="middle" font-family="sans-serif" font-size="10">{label}</text>')
-            parts.append(f'<text x="{x0-8}" y="{py+3}" text-anchor="end" font-family="sans-serif" font-size="10">{label}</text>')
-        parts.append(f'<text x="{x0-30}" y="{y0+h/2}" text-anchor="middle" transform="rotate(-90 {x0-30} {y0+h/2})" font-family="sans-serif" font-size="12">Observed frequency</text>')
-        bins = model_metrics.get(model, {}).get(metric, [])
-        for b in bins:
-            if b.get("mean_probability") is None or b.get("observed_rate") is None or not b.get("count"):
-                continue
-            px = x0 + b["mean_probability"] * w
-            py = y0 + h - b["observed_rate"] * h
-            parts.append(f'<circle cx="{px:.2f}" cy="{py:.2f}" r="4" fill="{colors[model]}"/>')
-            parts.append(f'<text x="{px+5:.2f}" y="{py-5:.2f}" font-family="sans-serif" font-size="8" fill="{colors[model]}">{int(b["count"])}</text>')
-    parts.append('</svg>')
-    path.write_text("\n".join(parts), encoding="utf-8")
+    """Write a reliability figure with counts for the occupied probability bins."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    from matplotlib import pyplot as plt
+
+    labels = {"gaussian": "Gaussian", "pooled_kde": "Pooled KDE",
+              "conditional_kde": "Conditional KDE"}
+    colors = ("#28669f", "#b05c20", "#24775d")
+    with plt.rc_context({"svg.hashsalt": "temperature-study", "svg.fonttype": "none"}):
+        figure, axes = plt.subplots(1, 3, sharey=True, figsize=(11, 3.8),
+                                    layout="constrained")
+        for axis, model, color in zip(axes, labels, colors):
+            axis.plot([0, 1], [0, 1], "--", color="0.65", lw=1)
+            for record in model_metrics.get(model, {}).get(metric, []):
+                p, y = record.get("mean_probability"), record.get("observed_rate")
+                if not record.get("count") or p is None or y is None:
+                    continue
+                axis.scatter(p, y, color=color, s=22, zorder=3)
+                axis.annotate(f'{record["count"]:,}', (p, y),
+                              xytext=(-4 if p > .92 else 5, -7 if y > .93 else 4),
+                              ha="right" if p > .92 else "left", textcoords="offset points",
+                              color=color, fontsize=7)
+            axis.set(title=labels[model], xlim=(-.04, 1.04), ylim=(-.04, 1.04),
+                     xlabel="Forecast probability", xticks=[0, .25, .5, .75, 1])
+            axis.set_aspect("equal")
+            axis.grid(lw=.45, alpha=.22)
+        axes[0].set_ylabel("Observed frequency")
+        figure.suptitle(f"{title}  |  Counts shown by probability bin")
+        figure.savefig(path, metadata={"Date": None})
+        plt.close(figure)
 
 
 def main():
@@ -192,8 +190,8 @@ def main():
         pre = np.asarray([r["target_date"] < start and r["availability_utc"] is not None
                           and r["cutoff_utc"] is not None
                           and r["availability_utc"] <= r["cutoff_utc"]
-                          and r["outcome_publication_utc"] is not None
-                          and r["outcome_publication_utc"] <= first_cutoff for r in rows]) & labeled
+                          and r["label_available_utc"] is not None
+                          and r["label_available_utc"] <= first_cutoff for r in rows]) & labeled
         train_idx, eval_idx = np.flatnonzero(pre), np.flatnonzero(hold & labeled)
         train_days = len({rows[i]["target_date"] for i in train_idx})
         holdout_days = len({rows[i]["target_date"] for i in eval_idx})
@@ -211,8 +209,8 @@ def main():
                               "holdout_numeric_n": int(len(eval_idx))})
             continue
         train_rows = [rows[i] for i in train_idx]
-        pub_dates = np.asarray([r["outcome_publication_utc"].strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-                                if r["outcome_publication_utc"] else "9999-12-31"
+        pub_dates = np.asarray([r["label_available_utc"].strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+                                if r["label_available_utc"] else "9999-12-31"
                                 for r in train_rows])
         train_cutoffs = np.asarray([r["cutoff_utc"].strftime("%Y-%m-%dT%H:%M:%S.%fZ")
                                     for r in train_rows])
@@ -255,7 +253,7 @@ def main():
                                         "mean_width_f": float(np.mean(highs - lows))}
             prob_rows, obs_rows = [], []
             for record in group:
-                prob_rows.extend(np.cumsum(record["probabilities"])[1:-1].tolist())
+                prob_rows.extend(np.cumsum(record["probabilities"])[:-1].tolist())
                 obs_rows.extend((record["observed_high_f"] <= grid).astype(float).tolist())
             seasonal = {}
             for season in ("winter", "spring", "summer", "autumn"):
