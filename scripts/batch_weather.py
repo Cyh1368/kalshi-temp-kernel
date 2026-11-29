@@ -140,9 +140,38 @@ def run(station, force=False, labels=False):
     (folder/'coverage.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report))
 
+def assemble_cached(station):
+    """Reassemble canonical days from cached forecasts and selected CLI labels."""
+    folder=OUT/station
+    config=json.loads((folder/'config.json').read_text())
+    def lines(path): return [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    forecasts=lines(folder/'forecasts_12z.jsonl')
+    outcomes=lines(folder/'cli_completed.jsonl')
+    dates=[START+dt.timedelta(days=i) for i in range((END-START).days+1)]
+    canonical=weather.assemble_station_days(config,forecasts,outcomes,dates)
+    write_jsonl(folder/'station_days.jsonl',canonical)
+    rawpath=folder/f'{station.lower()}_gfs_mos_{START}_to_{END}.csv'
+    with rawpath.open(encoding='utf-8-sig') as source:
+        augmented=list(features.augment(canonical,csv.DictReader(source)))
+    write_jsonl(folder/'station_days_features.jsonl',augmented)
+    expected=24*60*60
+    bad_duration=[]; late_or_incomplete=[]
+    for row in canonical:
+        a=weather._utc(row['reporting_window_start_utc']); b=weather._utc(row['reporting_window_end_utc'])
+        if (b-a).total_seconds()!=expected: bad_duration.append(row['target_date'])
+        if row.get('numeric_high_f') is not None:
+            pub=weather._utc(row.get('outcome_publication_utc'))
+            if not pub or pub < b: late_or_incomplete.append(row['target_date'])
+    report=json.loads((folder/'coverage.json').read_text())
+    report.update({'eligible_forecast_dates':sum(r.get('forecast_high_f') is not None for r in canonical),'eligible_with_numeric_outcome':sum(r.get('forecast_high_f') is not None and r.get('numeric_high_f') is not None for r in canonical),'reporting_window_hours':24,'invalid_reporting_duration_dates':bad_duration,'outcome_publication_before_window_end_dates':late_or_incomplete,'features_file':str((folder/'station_days_features.jsonl').relative_to(ROOT)),'feature_eligible':{k:sum(r.get(k) is not None for r in augmented) for k in ('cloud_cover','dew_point_f','precip_probability')}})
+    (folder/'coverage.json').write_text(json.dumps(report,indent=2)+'\n')
+    return report
+
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('--stations',nargs='*',default=[]); p.add_argument('--all',action='store_true'); p.add_argument('--force',action='store_true'); p.add_argument('--labels',action='store_true'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('--stations',nargs='*',default=[]); p.add_argument('--all',action='store_true'); p.add_argument('--force',action='store_true'); p.add_argument('--labels',action='store_true'); p.add_argument('--assemble-cached','--offline',dest='assemble_cached',action='store_true',help='rebuild canonical and feature datasets from cached MOS/CLI inputs only; fails when required cache files are absent'); a=p.parse_args()
     stations=sorted(DOMESTIC_SERIES) if a.all else a.stations
     if not stations: p.error('supply --stations IDs or --all')
-    for s in stations: run(s.upper(),a.force,a.labels)
+    for s in stations:
+        if a.assemble_cached: print(json.dumps(assemble_cached(s.upper())))
+        else: run(s.upper(),a.force,a.labels)
 if __name__=='__main__': main()

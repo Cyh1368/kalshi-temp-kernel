@@ -8,6 +8,7 @@ choices and the same fit cutoff. Contract events do not require numeric highs.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from collections import defaultdict
@@ -104,6 +105,13 @@ def main():
     by_station_day = {(r["station_id"], r["target_date"]): r for r in weather}
     event_rows = _read_jsonl(args.events_jsonl)
     eval_summary = json.loads(Path(args.evaluation_summary).read_text())
+    with open(args.events_jsonl, "rb") as event_file:
+        digest = hashlib.file_digest(event_file, "sha256")
+    digest.update(Path(args.evaluation_summary).read_bytes())
+    if args.verified_labels:
+        with args.verified_labels.open("rb") as labels:
+            digest.update(hashlib.file_digest(labels, "sha256").digest())
+    run_id = digest.hexdigest()[:20]
     grid = np.asarray(eval_summary["threshold_grid_f"])
     verified_labels = {}
     if args.verified_labels:
@@ -188,6 +196,7 @@ def main():
             d = _date(event["target_date"])
             bins = event["bins"]
             row = {"station_id": str(station), "target_date": d.isoformat(),
+                   "run_id": run_id, "split": "holdout", "cohort": "settled_daily_contract",
                    "event_ticker": event["event_ticker"], "winner": event["winner"],
                    "source": event.get("source") or "unknown",
                    "season": _season(d), "bin_tickers": [b["market_ticker"] for b in bins],
@@ -301,7 +310,7 @@ def main():
             "selected_feature_indices": diagnostics["selected_feature_indices"],
             "mean_effective_neighbors": float(np.mean(diagnostics["effective_neighbors"])),
             "log_probability_floor": LOG_FLOOR})
-    summary = {"holdout": [args.holdout_start, args.holdout_end],
+    summary = {"run_id": run_id, "holdout": [args.holdout_start, args.holdout_end],
                "seed": args.seed, "block_length_days": 7,
                "market_quote_policy": "pre-cutoff two-sided fresh quote supplied by contracts.py",
                "stations": summaries}

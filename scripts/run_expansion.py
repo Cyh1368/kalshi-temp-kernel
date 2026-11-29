@@ -56,6 +56,9 @@ def station_job(station, args):
             run_script("score_contracts.py",
                        [weather, event_path, weather_summary,
                         "--verified-labels", governing, "--output-dir", output / "contracts"], log)
+            run_script("coverage.py", ["--weather", weather, "--events", event_path,
+                                        "--governing", governing, "--output",
+                                        output / "month-coverage.csv"], log)
         except subprocess.CalledProcessError as exc:
             return {**status, "status": "error", "command": exc.cmd, "log": str(log.name)}
     return {**status, "status": "processed"}

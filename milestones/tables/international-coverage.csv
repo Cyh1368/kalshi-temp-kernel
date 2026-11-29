@@ -1,0 +1,21 @@
+station,city,timezone,series,frozen_forecast_rows,status
+CYYZ,Toronto,America/Toronto,KXHIGHTCYYZ,0,frozen_forecast_not_archived
+EBBR,Brussels,Europe/Brussels,KXHIGHTEBBR,0,frozen_forecast_not_archived
+EDDB,Berlin,Europe/Berlin,KXHIGHTEDDB,0,frozen_forecast_not_archived
+EDDF,Frankfurt,Europe/Berlin,KXHIGHTEDDF,0,frozen_forecast_not_archived
+EGLL,London,Europe/London,KXHIGHTEGLL,0,frozen_forecast_not_archived
+EHAM,Amsterdam,Europe/Amsterdam,KXHIGHTEHAM,0,frozen_forecast_not_archived
+LFPG,Paris,Europe/Paris,KXHIGHTLFPG,0,frozen_forecast_not_archived
+LSGG,Geneva,Europe/Zurich,KXHIGHTLSGG,0,frozen_forecast_not_archived
+LTFM,Istanbul,Europe/Istanbul,KXHIGHTLTFM,0,frozen_forecast_not_archived
+MMMX,Mexico City,America/Mexico_City,KXHIGHTMMMX,0,frozen_forecast_not_archived
+OMDB,Dubai,Asia/Dubai,KXHIGHTOMDB,0,frozen_forecast_not_archived
+RJTT,Tokyo,Asia/Tokyo,KXHIGHTRJTT,0,frozen_forecast_not_archived
+RKSI,Seoul,Asia/Seoul,KXHIGHTRKSI,0,frozen_forecast_not_archived
+SBGR,São Paulo,America/Sao_Paulo,KXHIGHTSBGR,0,frozen_forecast_not_archived
+VABB,Mumbai,Asia/Kolkata,KXHIGHTVABB,0,frozen_forecast_not_archived
+VHHH,Hong Kong,Asia/Hong_Kong,KXHIGHTVHHH,0,frozen_forecast_not_archived
+WSSS,Singapore,Asia/Singapore,KXHIGHTWSSS,0,frozen_forecast_not_archived
+YSSY,Sydney,Australia/Sydney,KXHIGHTYSSY,0,frozen_forecast_not_archived
+ZBAA,Beijing,Asia/Shanghai,KXHIGHTZBAA,0,frozen_forecast_not_archived
+ZSPD,Shanghai,Asia/Shanghai,KXHIGHTZSPD,0,frozen_forecast_not_archived

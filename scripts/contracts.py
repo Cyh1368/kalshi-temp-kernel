@@ -94,10 +94,20 @@ def parse_event(event, rows, cutoff, station_id, snapshot=None):
     if not source:
         return {**output, "exclusion_reason": "unverified_event_source"}
     nws_source = "nws" in source.lower() or "national weather service" in source.lower()
+    expected_cli = "CLI" + station_id[1:] if station_id in DOMESTIC_SERIES else None
+    output["settlement_station_id"] = expected_cli
+    output["rule_version"] = ("domestic_nws_cli_completed_report" if nws_source
+                              else "domestic_twc_first_nonpreliminary_report")
     if not event.get("mutually_exclusive") or not rows:
         return {**output, "exclusion_reason": "missing_exclusive_event_or_bins"}
     for market in rows:
         primary = market.get("rules_primary", "").lower()
+        explicit_stations = set(re.findall(
+            r"\bCLI[A-Z]{3}\b",
+            (market.get("rules_primary") or "") + "\n" + (market.get("rules_secondary") or "")
+        ))
+        if expected_cli and explicit_stations and explicit_stations != {expected_cli}:
+            return {**output, "exclusion_reason": "rule_station_conflict"}
         if ("weather company" in source.lower()) != ("weather company" in primary):
             return {**output, "exclusion_reason": "market_event_source_conflict"}
         if nws_source and "national weather service" not in primary:
@@ -110,6 +120,7 @@ def parse_event(event, rows, cutoff, station_id, snapshot=None):
             "market_ticker": market["ticker"], "lower_f": lower, "upper_f": upper,
             "original_floor": market.get("floor_strike"), "original_cap": market.get("cap_strike"),
             "strike_type": market.get("strike_type"),
+            "lower_inclusive": lower is not None, "upper_inclusive": upper is not None,
             "result": market.get("result"), "status": market.get("status"),
             "open_utc": market.get("open_time"), "close_utc": market.get("close_time"),
             "settlement_utc": market.get("settlement_ts"),

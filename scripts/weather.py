@@ -311,9 +311,17 @@ def normalize_mos_csv(path: str, station: str, model: str, timezone: str,
     return raw, rows, proxies
 
 
-def reporting_window(date: dt.date, tz_name: str, start_hour: int, end_hour: int) -> tuple[dt.datetime, dt.datetime]:
-    """Return local interval [start,end), allowing end_hour=24 and overnight windows."""
-    tz = ZoneInfo(tz_name)
+def reporting_window(date: dt.date, tz_name: str, start_hour: int, end_hour: int,
+                     basis: str = "standard") -> tuple[dt.datetime, dt.datetime]:
+    """Return the rule's station-local interval, defaulting to standard time."""
+    civil_tz = ZoneInfo(tz_name)
+    civil_noon = dt.datetime.combine(date, dt.time(12), civil_tz)
+    if basis == "standard":
+        tz = dt.timezone(civil_noon.utcoffset() - (civil_noon.dst() or dt.timedelta(0)))
+    elif basis == "civil":
+        tz = civil_tz
+    else:
+        raise ValueError(f"Unknown reporting-time basis: {basis}")
     begin = dt.datetime.combine(date, dt.time(), tz) + dt.timedelta(hours=start_hour)
     end_date = date + dt.timedelta(days=1) if end_hour <= start_hour else date
     end = dt.datetime.combine(end_date, dt.time(), tz) + dt.timedelta(hours=end_hour)
@@ -345,7 +353,8 @@ def assemble_station_days(config: dict, forecasts: list[dict], outcomes: list[di
             outcomes_by_date.setdefault(str(outcome.get("target_date")), []).append(outcome)
     result = []
     for date in dates:
-        start_utc, end_utc = reporting_window(date, tz, begin_hour, end_hour)
+        start_utc, end_utc = reporting_window(date, tz, begin_hour, end_hour,
+                                               config.get("reporting_time_basis", "standard"))
         cutoff = (dt.datetime.combine(date - dt.timedelta(days=1), dt.time(), ZoneInfo(tz))
                   + dt.timedelta(hours=cutoff_hour)).astimezone(dt.timezone.utc)
         candidates = []

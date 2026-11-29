@@ -4,7 +4,7 @@ set -euo pipefail
 # Rebuild the Boston weather, settlement, market, and scoring artifacts.
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
-DATA_DIR=${DATA_DIR:-/tmp/kalshi-temp-kernel}
+DATA_DIR=${DATA_DIR:-data}
 OUT_DIR=${OUT_DIR:-data/results/boston}
 if [[ -z "${PYTHON_BIN:-}" ]]; then
   if [[ -x .research-venv/bin/python ]]; then
@@ -12,10 +12,11 @@ if [[ -z "${PYTHON_BIN:-}" ]]; then
   elif [[ -x "$DATA_DIR/research-venv/bin/python" ]]; then
     PYTHON_BIN="$DATA_DIR/research-venv/bin/python"
   else
-    PYTHON_BIN="${HOME}/.conda/envs/graphlm/bin/python"
+    echo "Set PYTHON_BIN to a pinned interpreter or run scripts/setup-research.sh." >&2
+    exit 2
   fi
 fi
-export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$ROOT/scripts:$DATA_DIR/deps"
+export PYTHONPATH="${PYTHONPATH:+$PYTHONPATH:}$ROOT/scripts"
 export OPENBLAS_NUM_THREADS=${OPENBLAS_NUM_THREADS:-1}
 mkdir -p "$OUT_DIR/input" "$OUT_DIR/weather" "$OUT_DIR/contracts"
 {
@@ -33,7 +34,7 @@ EVENTS="$OUT_DIR/events.jsonl"
 GOVERNED="$OUT_DIR/governing-station-days.jsonl"
 CONFIG="$OUT_DIR/input/boston-config.json"
 
-for path in "$RAW_MOS" "$CLI_ZIP" data/weather/boston_weather_config.json \
+for path in "$RAW_MOS" "$CLI_ZIP" \
   data/market/kxhightbos/raw_events.json data/market/kxhightbos/raw_markets_live.json \
   data/market/kxhightbos/raw_markets_historical.json "$DATA_DIR/twc/observations.json"; do
   [[ -e "$path" ]] || { echo "Missing required input: $path" >&2; exit 2; }

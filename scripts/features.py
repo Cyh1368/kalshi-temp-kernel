@@ -28,21 +28,23 @@ def augment(station_days, mos_rows):
         if row["runtime"][11:13] != "12":
             continue
         init, valid = _utc(row["runtime"]), _utc(row["ftime"])
-        by_issue[(row["station"].upper(), init)].append((valid, row))
+        by_issue[(row["station"].upper(), init)].append(
+            (valid, row.get("cld"), row.get("dpt"), row.get("p12"))
+        )
 
     for day in station_days:
         start, end = (_utc(day.get(key)) for key in ("forecast_valid_start_utc", "forecast_valid_end_utc"))
         values = defaultdict(list)
         if start and end:
             issue = _utc(day["issue_utc"])
-            for valid, row in by_issue[(day["station_id"], issue)]:
+            for valid, cloud, dewpoint, precip in by_issue[(day["station_id"], issue)]:
                 if start <= valid < end:
-                    values["cloud_cover"].append(CLOUD_SCORE.get((row.get("cld") or "").strip()))
-                    values["dew_point_f"].append(number(row.get("dpt"), -100, 120))
+                    values["cloud_cover"].append(CLOUD_SCORE.get((cloud or "").strip()))
+                    values["dew_point_f"].append(number(dewpoint, -100, 120))
                 # P12 covers the 12 hours ending at the timestamp. Use the
                 # window whose midpoint falls in the forecast daytime window.
                 if start <= valid - timedelta(hours=6) < end:
-                    values["precip_probability"].append(number(row.get("p12"), 0, 100))
+                    values["precip_probability"].append(number(precip, 0, 100))
         features = {}
         for name in ("cloud_cover", "dew_point_f", "precip_probability"):
             valid_values = [value for value in values[name] if value is not None]
