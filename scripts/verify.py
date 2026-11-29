@@ -7,19 +7,20 @@ import math
 from pathlib import Path
 
 
-def equal(left, right, label="root", atol=1e-10):
+def equal(left, right, label="root", atol=1e-10, ignore_run_id=False):
     if isinstance(left, float) and isinstance(right, (int, float)):
         if math.isclose(left, right, rel_tol=0, abs_tol=atol):
             return
     elif isinstance(left, dict) and isinstance(right, dict):
         if left.keys() == right.keys():
             for key in left:
-                equal(left[key], right[key], f"{label}.{key}", atol)
+                if not (ignore_run_id and key == "run_id"):
+                    equal(left[key], right[key], f"{label}.{key}", atol, ignore_run_id)
             return
     elif isinstance(left, list) and isinstance(right, list):
         if len(left) == len(right):
             for i, (a, b) in enumerate(zip(left, right)):
-                equal(a, b, f"{label}[{i}]", atol)
+                equal(a, b, f"{label}[{i}]", atol, ignore_run_id)
             return
     elif left == right:
         return
@@ -38,7 +39,7 @@ def manifest(paths):
         yield f"| `{path}` | {path.stat().st_size} | `{digest(path)}` |"
 
 
-def compare(left, right, tolerance):
+def compare(left, right, tolerance, ignore_run_id=False):
     for file in sorted(left.rglob("*")):
         if file.suffix not in (".json", ".jsonl"):
             continue
@@ -46,11 +47,11 @@ def compare(left, right, tolerance):
         other = right / relative
         if file.suffix == ".json":
             equal(json.loads(file.read_text()), json.loads(other.read_text()),
-                  str(relative), tolerance)
+                  str(relative), tolerance, ignore_run_id)
         else:
             with file.open() as a, other.open() as b:
                 for i, (x, y) in enumerate(zip(a, b, strict=True), 1):
-                    equal(json.loads(x), json.loads(y), f"{relative}:{i}", tolerance)
+                    equal(json.loads(x), json.loads(y), f"{relative}:{i}", tolerance, ignore_run_id)
 
 
 def main():
@@ -62,11 +63,13 @@ def main():
     rerun.add_argument("original", type=Path)
     rerun.add_argument("rerun", type=Path)
     rerun.add_argument("--atol", type=float, default=1e-10)
+    rerun.add_argument("--ignore-run-id", action="store_true",
+                       help="compare substantive outputs across run identifier changes")
     args = parser.parse_args()
     if args.mode == "manifest":
         print("\n".join(manifest(args.file)))
     else:
-        compare(args.original, args.rerun, args.atol)
+        compare(args.original, args.rerun, args.atol, args.ignore_run_id)
         print(f"Reproduced JSON and JSONL outputs within {args.atol:g} absolute tolerance")
 
 

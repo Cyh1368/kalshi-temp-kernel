@@ -79,7 +79,10 @@ def main():
         parser.error("Station arguments must be unique")
     with ThreadPoolExecutor(max_workers=args.workers) as workers:
         results = list(workers.map(lambda station: station_job(station, args), args.stations))
-    (args.output / "run-status.json").write_text(json.dumps(results, indent=2) + "\n")
+    path = args.output / "run-status.json"
+    previous = json.loads(path.read_text()) if args.reuse_weather and path.exists() else []
+    status = {record["station"]: record for record in [*previous, *results]}
+    path.write_text(json.dumps([status[station] for station in sorted(status)], indent=2) + "\n")
     for result in results:
         print(result["station"], result["status"])
     if any(result["status"] == "error" for result in results):

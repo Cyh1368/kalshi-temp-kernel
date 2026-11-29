@@ -87,23 +87,88 @@ def contract_row(station, contract, normalized_events):
     }
 
 
+def seasonal_rows(station, weather, contracts):
+    for model in MODELS:
+        for season, result in weather.get("models", {}).get(model, {}).get("seasonal_rps", {}).items():
+            yield {"station": station, "model": model, "season": season, "cohort": "weather",
+                   "n": result["n"], "rps": result["mean_rps"], "log_loss": None, "brier": None}
+        for season, result in contracts.get("models", {}).get(model, {}).get("seasonal", {}).items():
+            yield {"station": station, "model": model, "season": season, "cohort": "contracts",
+                   "n": result["n"], "rps": None, "log_loss": result["mean_log_loss"],
+                   "brier": result["mean_brier"]}
+
+
+def interval_rows(station, weather):
+    for model in MODELS:
+        result = weather.get("models", {}).get(model, {})
+        for level, interval in result.get("intervals", {}).items():
+            yield {"station": station, "model": model, "nominal_coverage": level, "days": result["n"],
+                   "observed_coverage": interval["coverage"], "mean_width_f": interval["mean_width_f"],
+                   "mean_effective_neighbors": weather.get("mean_effective_neighbors")
+                   if model == "conditional_kde" else None}
+
+
+def fit_rows(station, weather):
+    for model, settings in weather.get("settings", {}).items():
+        for fold in weather.get("tuning_fold_scores", []):
+            if fold["model"] != model or any(
+                fold[name] != settings[name] for name in
+                ("error_bandwidth", "predictor_bandwidth", "lasso_alpha")
+            ):
+                continue
+            yield {"station": station, "first_holdout_cutoff_utc":
+                   weather["first_holdout_cutoff_utc"], "final_fit_rows": weather["final_fit_n"],
+                   "final_conditional_feature_indices":
+                   "|".join(map(str, weather["selected_feature_indices"])), **fold}
+
+
+def comparison_rows(station, weather, contracts):
+    for cohort, values in (
+        ("weather_rps", weather.get("paired_bootstrap", {})),
+        ("contract", contracts.get("paired_bootstrap", {})),
+        ("market_paired", contracts.get("market_benchmark", {}).get("paired_bootstrap", {})),
+    ):
+        for comparison, interval in values.items():
+            yield {"station": station, "cohort": cohort, "comparison": comparison,
+                   "includes_zero": interval["ci_2_5"] <= 0 <= interval["ci_97_5"], **interval}
+
+
+def source_rows(station, contracts):
+    for source, cohort in contracts.get("source_specific_models", {}).items():
+        for model, scores in cohort["models"].items():
+            transfer = scores.get("numeric_transfer", {})
+            yield {"station": station, "source": source, "model": model, "events": scores["n"],
+                   "log_loss": scores.get("mean_log_loss"), "brier": scores.get("mean_brier"),
+                   "verified_numeric_labels": transfer.get("n"), "transfer_rps": transfer.get("mean_rps")}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--boston", required=True, type=Path)
     parser.add_argument("--expansion", required=True, type=Path)
     parser.add_argument("--weather-source", type=Path, default=Path("data/weather/stations"))
     parser.add_argument("--international", type=Path, default=Path("data/weather/international/coverage.json"))
+    parser.add_argument("--catalog", type=Path, default=Path("data/market/daily_high_station_inventory.json"))
+    parser.add_argument("--quote-log", type=Path, default=Path("data/market/cutoff_quote_acquisition_log.jsonl"))
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    weather, contract, monthly = [], [], []
+    weather, contract, monthly, seasonal, intervals, fits = [], [], [], [], [], []
+    comparisons, sources = [], []
     for station in sorted(DOMESTIC_SERIES):
         folder = args.boston if station == "KBOS" else args.expansion / station
         coverage = args.weather_source / station / "coverage.json"
         archive = json.loads(coverage.read_text()) if coverage.is_file() else {}
-        weather.append(weather_row(station, summary(folder, "weather"), archive,
+        current_weather = summary(folder, "weather")
+        current_contract = summary(folder, "contracts")
+        weather.append(weather_row(station, current_weather, archive,
                                    summary(folder, "governing_weather")))
-        contract.append(contract_row(station, summary(folder, "contracts"), list(events(folder))))
+        contract.append(contract_row(station, current_contract, list(events(folder))))
+        seasonal.extend(seasonal_rows(station, current_weather, current_contract))
+        intervals.extend(interval_rows(station, current_weather))
+        fits.extend(fit_rows(station, current_weather))
+        comparisons.extend(comparison_rows(station, current_weather, current_contract))
+        sources.extend(source_rows(station, current_contract))
         months = folder / "month-coverage.csv"
         if months.is_file():
             with months.open() as stream:
@@ -111,6 +176,30 @@ def main():
     write_csv(args.output / "station-weather-scores.csv", weather)
     write_csv(args.output / "station-contract-and-market-scores.csv", contract)
     write_csv(args.output / "station-month-coverage.csv", monthly)
+    write_csv(args.output / "station-seasonal-scores.csv", seasonal)
+    write_csv(args.output / "station-weather-intervals.csv", intervals)
+    write_csv(args.output / "station-validation-splits.csv", fits)
+    write_csv(args.output / "station-paired-differences.csv", comparisons)
+    write_csv(args.output / "station-contract-source-scores.csv", sources)
+    if args.quote_log.is_file():
+        samples = {}
+        with args.quote_log.open() as stream:
+            for line in stream:
+                record = json.loads(line)
+                samples[record["station_id"]] = record
+        write_csv(args.output / "station-quote-coverage.csv", [
+            {
+                "station": row["station"], "holdout_event_count": row["holdout_event_count"],
+                "open_at_cutoff_candidates": samples.get(row["station"], {}).get(
+                    "sampling", {}).get("candidate_event_count"),
+                "attempted_events": row["holdout_event_count"] if row["station"] == "KBOS" else
+                samples.get(row["station"], {}).get("coverage", {}).get("attempted_events"),
+                "paired_complete_quote_events": row["quote_paired_days"],
+                "share_of_model_scored_events": row["quote_paired_share"],
+                "passes_60_day_floor": row["market_coverage_met"],
+            }
+            for row in contract
+        ])
     international = json.loads(args.international.read_text())
     write_csv(args.output / "international-coverage.csv", [
         {"station": station, "city": city, "timezone": zone, "series": "KXHIGHT" + station,
@@ -119,6 +208,32 @@ def main():
                     else international[station]["status"])}
         for station, (city, zone) in sorted(INTERNATIONAL_STATIONS.items())
     ])
+    catalog = json.loads(args.catalog.read_text())
+    inventory = []
+    for group in catalog["domestic_stations"]:
+        station = group["station_id"]
+        info = args.weather_source / station / "config.json"
+        metadata = json.loads(info.read_text()) if info.is_file() else {}
+        aliases = group["series_aliases"]
+        inventory.append({
+            "station": station, "scope": "domestic", "timezone": metadata.get("timezone"),
+            "forecast_station": station, "settlement_station": "CLI" + station[1:],
+            "series": "|".join(a["series_ticker"] for a in aliases),
+            "series_event_coverage": "|".join(
+                f'{a["series_ticker"]} {a["first_event_date_in_study_window"] or "—"}'
+                f' to {a["last_event_date_in_study_window"] or "—"}'
+                f' ({a["event_count_in_study_window"]} events)' for a in aliases
+            ),
+        })
+    for item in catalog["other_series"]:
+        station = item.get("international_station_id")
+        inventory.append({
+            "station": station, "scope": item["scope"], "timezone": item.get("international_timezone"),
+            "forecast_station": station, "settlement_station": station,
+            "series": item["series_ticker"],
+            "series_event_coverage": "Forecast excluded" if station else "No fixed physical station",
+        })
+    write_csv(args.output / "station-inventory.csv", inventory)
 
 
 if __name__ == "__main__":

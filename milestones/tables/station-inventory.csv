@@ -1,0 +1,48 @@
+station,scope,timezone,forecast_station,settlement_station,series,series_event_coverage
+KATL,domestic,America/New_York,KATL,CLIATL,KXHIGHTATL,KXHIGHTATL 2026-02-04 to 2026-10-31 (270 events)
+KAUS,domestic,America/Chicago,KAUS,CLIAUS,HIGHAUS|KXHIGHAUS,HIGHAUS — to — (0 events)|KXHIGHAUS 2023-05-11 to 2026-10-31 (1266 events)
+KBOS,domestic,America/New_York,KBOS,CLIBOS,KXHIGHTBOS,KXHIGHTBOS 2026-02-05 to 2026-10-31 (269 events)
+KDCA,domestic,America/New_York,KDCA,CLIDCA,KXHIGHTDC,KXHIGHTDC 2026-01-14 to 2026-10-31 (288 events)
+KDEN,domestic,America/Denver,KDEN,CLIDEN,KXDENHIGH|KXHIGHDEN|KXHIGHTEMPDEN,KXDENHIGH — to — (0 events)|KXHIGHDEN 2024-11-20 to 2026-10-31 (711 events)|KXHIGHTEMPDEN — to — (0 events)
+KDFW,domestic,America/Chicago,KDFW,CLIDFW,KXHIGHTDAL,KXHIGHTDAL 2026-02-11 to 2026-10-31 (263 events)
+KEWR,domestic,America/New_York,KEWR,CLIEWR,KXHIGHTEWR,KXHIGHTEWR 2026-08-26 to 2026-10-31 (67 events)
+KHOU,domestic,America/Chicago,KHOU,CLIHOU,KXHIGHHOU|KXHIGHOU|KXHIGHTHOU|KXHOUHIGH,KXHIGHHOU 2024-11-20 to 2025-01-28 (70 events)|KXHIGHOU — to — (0 events)|KXHIGHTHOU 2026-02-11 to 2026-10-31 (263 events)|KXHOUHIGH — to — (0 events)
+KLAS,domestic,America/Los_Angeles,KLAS,CLILAS,KXHIGHTLV,KXHIGHTLV 2026-01-14 to 2026-10-31 (291 events)
+KLAX,domestic,America/Los_Angeles,KLAX,CLILAX,KXHIGHLAX,KXHIGHLAX 2025-01-05 to 2026-10-31 (665 events)
+KMDW,domestic,America/Chicago,KMDW,CLIMDW,HIGHCHI|KXHIGHCHI,HIGHCHI — to — (0 events)|KXHIGHCHI 2022-01-01 to 2026-10-31 (1765 events)
+KMIA,domestic,America/New_York,KMIA,CLIMIA,HIGHMIA|KXHIGHMIA,HIGHMIA — to — (0 events)|KXHIGHMIA 2023-05-11 to 2026-10-31 (1269 events)
+KMSP,domestic,America/Chicago,KMSP,CLIMSP,KXHIGHTMIN,KXHIGHTMIN 2026-02-04 to 2026-10-31 (270 events)
+KMSY,domestic,America/Chicago,KMSY,CLIMSY,KXHIGHTNOLA,KXHIGHTNOLA 2026-01-14 to 2026-10-31 (291 events)
+KNYC,domestic,America/New_York,KNYC,CLINYC,HIGHNY|KXHIGHNY,HIGHNY — to — (0 events)|KXHIGHNY 2022-01-01 to 2026-10-31 (1764 events)
+KOKC,domestic,America/Chicago,KOKC,CLIOKC,KXHIGHTOKC,KXHIGHTOKC 2026-02-11 to 2026-10-31 (263 events)
+KPHL,domestic,America/New_York,KPHL,CLIPHL,KXHIGHPHIL|KXPHILHIGH,KXHIGHPHIL 2024-11-20 to 2026-10-31 (711 events)|KXPHILHIGH — to — (0 events)
+KPHX,domestic,America/Phoenix,KPHX,CLIPHX,KXHIGHTPHX,KXHIGHTPHX 2026-02-04 to 2026-10-31 (270 events)
+KSAN,domestic,America/Los_Angeles,KSAN,CLISAN,KXHIGHTKSAN|KXHIGHTSAN,KXHIGHTKSAN — to — (0 events)|KXHIGHTSAN 2026-08-19 to 2026-10-31 (74 events)
+KSAT,domestic,America/Chicago,KSAT,CLISAT,KXHIGHTSATX,KXHIGHTSATX 2026-02-11 to 2026-10-31 (263 events)
+KSDF,domestic,America/New_York,KSDF,CLISDF,KXHIGHTSDF,KXHIGHTSDF 2026-08-28 to 2026-10-31 (65 events)
+KSEA,domestic,America/Los_Angeles,KSEA,CLISEA,KXHIGHTSEA,KXHIGHTSEA 2026-01-14 to 2026-10-31 (291 events)
+KSFO,domestic,America/Los_Angeles,KSFO,CLISFO,KXHIGHTSFO,KXHIGHTSFO 2026-01-14 to 2026-10-31 (291 events)
+KTTN,domestic,America/New_York,KTTN,CLITTN,KXHIGHTTTN,KXHIGHTTTN 2026-08-26 to 2026-10-31 (67 events)
+,aggregate_or_national,,,,HIGHUS,No fixed physical station
+,aggregate_or_national,,,,KXCITIESWEATHER,No fixed physical station
+CYYZ,international_physical_station,America/Toronto,CYYZ,CYYZ,KXHIGHTCYYZ,Forecast excluded
+EBBR,international_physical_station,Europe/Brussels,EBBR,EBBR,KXHIGHTEBBR,Forecast excluded
+EDDB,international_physical_station,Europe/Berlin,EDDB,EDDB,KXHIGHTEDDB,Forecast excluded
+EDDF,international_physical_station,Europe/Berlin,EDDF,EDDF,KXHIGHTEDDF,Forecast excluded
+EGLL,international_physical_station,Europe/London,EGLL,EGLL,KXHIGHTEGLL,Forecast excluded
+EHAM,international_physical_station,Europe/Amsterdam,EHAM,EHAM,KXHIGHTEHAM,Forecast excluded
+LFPG,international_physical_station,Europe/Paris,LFPG,LFPG,KXHIGHTLFPG,Forecast excluded
+LSGG,international_physical_station,Europe/Zurich,LSGG,LSGG,KXHIGHTLSGG,Forecast excluded
+LTFM,international_physical_station,Europe/Istanbul,LTFM,LTFM,KXHIGHTLTFM,Forecast excluded
+MMMX,international_physical_station,America/Mexico_City,MMMX,MMMX,KXHIGHTMMMX,Forecast excluded
+OMDB,international_physical_station,Asia/Dubai,OMDB,OMDB,KXHIGHTOMDB,Forecast excluded
+RJTT,international_physical_station,Asia/Tokyo,RJTT,RJTT,KXHIGHTRJTT,Forecast excluded
+RKSI,international_physical_station,Asia/Seoul,RKSI,RKSI,KXHIGHTRKSI,Forecast excluded
+SBGR,international_physical_station,America/Sao_Paulo,SBGR,SBGR,KXHIGHTSBGR,Forecast excluded
+VABB,international_physical_station,Asia/Kolkata,VABB,VABB,KXHIGHTVABB,Forecast excluded
+VHHH,international_physical_station,Asia/Hong_Kong,VHHH,VHHH,KXHIGHTVHHH,Forecast excluded
+WSSS,international_physical_station,Asia/Singapore,WSSS,WSSS,KXHIGHTWSSS,Forecast excluded
+YSSY,international_physical_station,Australia/Sydney,YSSY,YSSY,KXHIGHTYSSY,Forecast excluded
+ZBAA,international_physical_station,Asia/Shanghai,ZBAA,ZBAA,KXHIGHTZBAA,Forecast excluded
+ZSPD,international_physical_station,Asia/Shanghai,ZSPD,ZSPD,KXHIGHTZSPD,Forecast excluded
+,aggregate_or_national,,,,KXHIGHUS,No fixed physical station

@@ -8,6 +8,7 @@ inside each fit, so validation observations cannot influence encoders/scaling.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from itertools import product
 import numpy as np
 
@@ -123,14 +124,20 @@ class ResidualDistribution:
     bandwidth: float = 1.0
     effective_neighbors: float | None = None
 
+    @cached_property
+    def support(self):
+        centers, group = np.unique(self.residuals, return_inverse=True)
+        return centers, np.bincount(group, weights=self.weights)
+
     def cdf(self, x):
         """CDF of residual distribution at scalar or array ``x``."""
         from scipy.special import ndtr
         x = np.asarray(x, dtype=float)
         if self.kind == "gaussian":
             return ndtr((x - self.mean) / self.sigma)
-        z = (x[..., None] - self.residuals) / self.bandwidth
-        return np.sum(ndtr(z) * self.weights, axis=-1)
+        centers, weights = self.support
+        z = (x[..., None] - centers) / self.bandwidth
+        return np.sum(ndtr(z) * weights, axis=-1)
 
     def integer_probabilities(self, forecast_high, lower, upper):
         """Probability for bins with integer labels ``[lower, upper]``.

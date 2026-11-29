@@ -107,7 +107,7 @@ def main():
     eval_summary = json.loads(Path(args.evaluation_summary).read_text())
     with open(args.events_jsonl, "rb") as event_file:
         digest = hashlib.file_digest(event_file, "sha256")
-    digest.update(Path(args.evaluation_summary).read_bytes())
+    digest.update(str(eval_summary.get("run_id", "")).encode())
     if args.verified_labels:
         with args.verified_labels.open("rb") as labels:
             digest.update(hashlib.file_digest(labels, "sha256").digest())
